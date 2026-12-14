@@ -37,7 +37,7 @@ else
 fi
 rm -rf build/classes build/dex
 mkdir -p build/classes build/dex
-rm -f build/base.apk build/aligned.apk build/tbilisi-autoconnect.apk build/tbilisi-autoconnect.apk.idsig
+rm -f build/base.apk build/aligned.apk build/wifi-autoconnector.apk build/wifi-autoconnector.apk.idsig
 mapfile -t SOURCES < <(find src -name '*.java' -type f | sort)
 javac -Xlint:-options -encoding UTF-8 -source 8 -target 8 -classpath "$ANDROID_JAR" -d build/classes "${SOURCES[@]}"
 jar cf build/classes.jar -C build/classes .
@@ -59,11 +59,11 @@ else
   if [[ "${CI:-false}" == true ]]; then echo 'CI requires signing credentials' >&2; exit 1; fi
   KEY="$PWD/.cache/local-signing.p12"
   if [[ ! -f "$KEY" ]]; then
-    keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -storepass android -keypass android -alias portal -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=tbilisi-autoconnect Local Build'
+    keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -storepass android -keypass android -alias portal -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=wifi-autoconnector Local Build'
     chmod 600 "$KEY"
   fi
   export ANDROID_KEY_ALIAS=portal ANDROID_KEYSTORE_PASSWORD=android ANDROID_KEY_PASSWORD=android
 fi
-apksigner sign --ks "$KEY" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out build/tbilisi-autoconnect.apk build/aligned.apk
-apksigner verify --verbose build/tbilisi-autoconnect.apk
-printf '\nAPK: %s/build/tbilisi-autoconnect.apk\n' "$PWD"
+apksigner sign --ks "$KEY" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out build/wifi-autoconnector.apk build/aligned.apk
+apksigner verify --verbose build/wifi-autoconnector.apk
+printf '\nAPK: %s/build/wifi-autoconnector.apk\n' "$PWD"

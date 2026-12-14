@@ -1,4 +1,5 @@
 package ge.usltd.autoconnect;
+import ge.usltd.autoconnect.adaptor.AdaptorRegistry;
 
 import android.Manifest;
 import android.app.ActivityManager;
@@ -49,7 +50,7 @@ final class Diagnostics {
         r.add(new Row("VPN",vpn?"Detected":"None visible",vpn?WARN:GOOD));r.add(new Row("Cellular network",cell?"Present":"Not visible",INFO));
         WifiManager wm=c.getApplicationContext().getSystemService(WifiManager.class);r.add(new Row("Wi-Fi radio",wm.isWifiEnabled()?"On":"Off",wm.isWifiEnabled()?GOOD:WARN));
         NetworkCapabilities wc=wifi==null?null:cm.getNetworkCapabilities(wifi);LinkProperties lp=wifi==null?null:cm.getLinkProperties(wifi);String ssid="Unknown";if(wifi!=null&&fine){try{WifiInfo w=wm.getConnectionInfo();if(w!=null){String raw=w.getSSID();ssid=raw==null?"Unknown":raw.replaceAll("^\"|\"$", "");}}catch(RuntimeException ignored){}}
-        r.add(new Row("Wi-Fi identity",wifi==null?"Not connected":ssid, wifi==null?INFO:(ssid.equals("Tbilisi Loves You")||ssid.equals("\"Tbilisi Loves You\""))?GOOD:INFO));
+        r.add(new Row("Wi-Fi identity",wifi==null?"Not connected":ssid, wifi==null?INFO:AdaptorRegistry.find(ssid,wc!=null&&wc.getTransportInfo() instanceof WifiInfo&&((WifiInfo)wc.getTransportInfo()).getCurrentSecurityType()==WifiInfo.SECURITY_TYPE_OPEN)!=null?GOOD:INFO));
         r.add(new Row("Wi-Fi validation",wc==null?"Unknown":wc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)?"Validated":wc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)?"Captive portal":"Pending",wc!=null&&wc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)?GOOD:WARN));
         String mode=dnsMode(c);r.add(new Row("Private DNS setting",mode,"hostname".equals(mode)?WARN:"off".equals(mode)?GOOD:INFO));
         r.add(new Row("Wi-Fi Private DNS",lp==null?"Unknown":dns(lp),lp==null?INFO:lp.isPrivateDnsActive()||lp.getPrivateDnsServerName()!=null?WARN:GOOD));

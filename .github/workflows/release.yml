@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v5
       - id: check
         run: |
-          if [[ -f ci/build.sh && -f ci/release.sh && -f tbilisi-autoconnect/build.sh && -f portal-test/build.sh && -f portal-capture/build.sh ]]; then
+          if [[ -f ci/build.sh && -f ci/release.sh && -f wifi-autoconnector/build.sh && -f portal-test/build.sh && -f portal-capture/build.sh ]]; then
             echo 'source=true' >> "$GITHUB_OUTPUT"
           else
             echo 'source=false' >> "$GITHUB_OUTPUT"

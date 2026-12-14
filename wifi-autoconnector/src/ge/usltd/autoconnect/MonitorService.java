@@ -1,6 +1,7 @@
 package ge.usltd.autoconnect;
 
 import android.app.*;
+import ge.usltd.autoconnect.adaptor.*;
 import android.content.*;
 import android.graphics.Bitmap;
 import android.net.*;
@@ -19,13 +20,13 @@ public final class MonitorService extends Service {
     static volatile boolean alive;
     private static MonitorService instance;
     private static long serial;
-    private static final String SSID="Tbilisi Loves You", CHANNEL="monitor";
+    private static final String CHANNEL="monitor";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final Map<Network,NetworkCapabilities> networks=new LinkedHashMap<>();
     private final Map<Network,String> lastCaps=new HashMap<>(), lastLinks=new HashMap<>();
     private ConnectivityManager cm; private ConnectivityManager.NetworkCallback callback;
     private SharedPreferences prefs; private Network selected;
-    private long activeId,nextAttempt; private int failures; private boolean closed,preferNormal,attemptFast;
+    private long activeId,nextAttempt; private int failures; private boolean closed,preferNormal,attemptFast,unsupported; private String unsupportedBssid;
     private String lastStatus="";
     private BackgroundLogin background; private boolean activeBackground, visibleFallback, backgroundScheduled;
     @Override public IBinder onBind(Intent i){return null;}
@@ -38,7 +39,7 @@ public final class MonitorService extends Service {
             try{
                 getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"Wi-Fi monitor",NotificationManager.IMPORTANCE_LOW));
                 startForeground(1,notification("Starting monitor"),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-                alive=true;instance=this;log("Monitor started — shared v1.6 engine; v1.7 background host");Diagnostics.snapshot(this,"Service start");
+                alive=true;instance=this;log("Monitor started — adaptor API v"+PortalAdaptor.API_VERSION+"; "+AdaptorRegistry.displayNames());Diagnostics.snapshot(this,"Service start");
                 callback=new ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO){
                     @Override public void onAvailable(Network n){if(!closed)log("Wi-Fi network available: "+n);}
                     @Override public void onCapabilitiesChanged(Network n,NetworkCapabilities c){if(closed)return;networks.put(n,c);String summary=Diagnostics.caps(c);if(c.getTransportInfo() instanceof WifiInfo){WifiInfo w=(WifiInfo)c.getTransportInfo();summary+="; SSID="+w.getSSID()+"; BSSID="+w.getBSSID()+"; client MAC="+w.getMacAddress()+"; networkId="+w.getNetworkId()+"; security="+w.getCurrentSecurityType()+"; RSSI="+w.getRssi()+" dBm; frequency="+w.getFrequency()+" MHz";}if(!Objects.equals(lastCaps.put(n,summary),summary))log("Capabilities "+n+": "+summary);evaluate();}
@@ -50,37 +51,41 @@ public final class MonitorService extends Service {
                 ui.post(heartbeat);
             }catch(RuntimeException e){log("Monitor start failed: "+Diagnostics.exception(e));stopSelf();return START_NOT_STICKY;}
         }
-        if(RETRY.equals(action)&&activeId==0){failures=0;nextAttempt=0;preferNormal=false;visibleFallback=false;log("Manual retry requested");}
+        if(RETRY.equals(action)&&activeId==0){failures=0;nextAttempt=0;preferNormal=false;visibleFallback=false;unsupported=false;log("Manual retry requested");}
         evaluate();return START_STICKY;
     }
     private Notification notification(String s){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,MonitorService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("Tbilisi AutoConnect").setContentText(s).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop).build()).build();
+        return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle("WI-FI AutoConnector").setContentText(s).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop).build()).build();
     }
     private void status(String s){if(s.equals(lastStatus))return;lastStatus=s;log("Status: "+s);prefs.edit().putString("status",s).apply();if(alive)getSystemService(NotificationManager.class).notify(1,notification(s));}
     private void log(String s){State.log(this,s);}
     private final Runnable heartbeat=new Runnable(){@Override public void run(){if(closed||!alive)return;evaluate();ui.postDelayed(this,5000);}};
     private static boolean cap(NetworkCapabilities c,int v){return c!=null&&c.hasCapability(v);}
-    private static boolean matches(NetworkCapabilities c){if(c==null||!(c.getTransportInfo() instanceof WifiInfo))return false;WifiInfo w=(WifiInfo)c.getTransportInfo();String s=w.getSSID();return (SSID.equals(s)||("\""+SSID+"\"").equals(s))&&w.getCurrentSecurityType()==WifiInfo.SECURITY_TYPE_OPEN;}
+    private static PortalAdaptor match(NetworkCapabilities c){if(c==null||!(c.getTransportInfo() instanceof WifiInfo))return null;WifiInfo w=(WifiInfo)c.getTransportInfo();return AdaptorRegistry.find(w.getSSID(),w.getCurrentSecurityType()==WifiInfo.SECURITY_TYPE_OPEN);}
+    private static boolean matches(NetworkCapabilities c){return match(c)!=null;}
+    private String bssid(){NetworkCapabilities c=networks.get(selected);return c!=null&&c.getTransportInfo() instanceof WifiInfo?((WifiInfo)c.getTransportInfo()).getBSSID():null;}
     private Network target(){if(selected!=null&&matches(networks.get(selected)))return selected;for(Map.Entry<Network,NetworkCapabilities> e:networks.entrySet())if(matches(e.getValue()))return e.getKey();return null;}
     private void evaluate(){
         if(closed||!alive)return;
         if(!prefs.getBoolean("enabled",false)){stopSelf();return;}
         if(!State.fine(this)||!State.location(this)){cancel("Location permission/settings changed");status("Location permission/settings required");return;}
         Network n=target();
-        if(!Objects.equals(n,selected)){cancel("Wi-Fi lost or identity changed");selected=n;failures=0;nextAttempt=0;preferNormal=false;visibleFallback=false;if(n!=null)log("Target open Wi-Fi detected");}
-        if(n==null){status("Waiting for Tbilisi Loves You");return;}
+        if(!Objects.equals(n,selected)){cancel("Wi-Fi lost or identity changed");selected=n;failures=0;nextAttempt=0;preferNormal=false;visibleFallback=false;unsupported=false;if(n!=null)log("Target open Wi-Fi detected; adaptor="+match(networks.get(n)).id());}
+        if(n==null){status("Waiting for supported Wi-Fi");return;}
         NetworkCapabilities c=networks.get(n);
         if(activeId!=0){if(activeBackground&&!prefs.getBoolean("backgroundLogin",true)){cancel("Background login disabled");visibleFallback=true;}else return;}
         if(cap(c,NetworkCapabilities.NET_CAPABILITY_VALIDATED)){failures=0;nextAttempt=0;status("Connected — Android validated");return;}
+        if(unsupported&&!Objects.equals(unsupportedBssid,bssid())){unsupported=false;preferNormal=false;visibleFallback=false;nextAttempt=0;failures=0;}
+        if(unsupported){status("Captive portal — unsupported; use Android sign-in");return;}
         if(SystemClock.elapsedRealtime()<nextAttempt){status(failures==0?"Connected — waiting for Android validation":"Retry cooldown");return;}
         if(!cap(c,NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)){status("Target Wi-Fi — validation pending");return;}
         if(!prefs.getBoolean("backgroundLogin",true)||visibleFallback){status("Captive portal — open app to connect");return;}
         status("Captive portal — connecting…");
         if(!backgroundScheduled){backgroundScheduled=true;ui.postDelayed(()->{backgroundScheduled=false;startBackground();},1200);}
     }
-    private boolean ready(){if(closed||!alive||!prefs.getBoolean("enabled",false)||!State.fine(this)||!State.location(this)||activeId!=0||selected==null||SystemClock.elapsedRealtime()<nextAttempt)return false;
+    private boolean ready(){if(closed||!alive||unsupported||!prefs.getBoolean("enabled",false)||!State.fine(this)||!State.location(this)||activeId!=0||selected==null||SystemClock.elapsedRealtime()<nextAttempt)return false;
         NetworkCapabilities c=networks.get(selected);return matches(c)&&!cap(c,NetworkCapabilities.NET_CAPABILITY_VALIDATED)&&cap(c,NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL);}
     private void startBackground(){if(!prefs.getBoolean("backgroundLogin",true)||visibleFallback||!ready())return;
         long id=++serial;activeId=id;activeBackground=true;attemptFast=prefs.getBoolean("fastAuthorized",false)&&!preferNormal;
@@ -91,7 +96,7 @@ public final class MonitorService extends Service {
     // Called only by the resumed, focused dashboard. Never launch activities from background.
     static void offer(Activity host){MonitorService s=instance;if(s==null||!alive||!host.hasWindowFocus()||host.isFinishing())return;s.offerInternal(host);}
     private void offerInternal(Activity host){
-        evaluate();if(closed||!prefs.getBoolean("enabled",false)||!State.fine(this)||!State.location(this)||activeId!=0||selected==null||SystemClock.elapsedRealtime()<nextAttempt)return;
+        evaluate();if(closed||unsupported||!prefs.getBoolean("enabled",false)||!State.fine(this)||!State.location(this)||activeId!=0||selected==null||SystemClock.elapsedRealtime()<nextAttempt)return;
         NetworkCapabilities c=networks.get(selected);if(!matches(c)||cap(c,NetworkCapabilities.NET_CAPABILITY_VALIDATED)||!cap(c,NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL))return;
         long id=++serial;activeId=id;activeBackground=false;attemptFast=prefs.getBoolean("fastAuthorized",false)&&!preferNormal;
         status(attemptFast?"Authenticating — fast…":"Authenticating — normal…");log("Launching attached Activity WebView; attempt="+id+"; network="+selected+"; mode="+(attemptFast?"F":"B"));
@@ -104,6 +109,7 @@ public final class MonitorService extends Service {
     private void completed(boolean ok,String reason){
         boolean wasBackground=activeBackground;activeId=0;activeBackground=false;background=null;log((wasBackground?"Background":"Activity")+" result: "+reason);
         if(ok){visibleFallback=false;failures=0;nextAttempt=SystemClock.elapsedRealtime()+90000;status("Connected — "+(reason.startsWith("PASS")?"HTTPS verified":"Android validated"));return;}
+        if(reason.startsWith("Unsupported portal protocol")){unsupported=true;unsupportedBssid=bssid();status("Captive portal — unsupported; use Android sign-in");return;}
         boolean cancelled=reason.startsWith("Stopped")||reason.startsWith("App left")||reason.startsWith("Activity closed")||reason.startsWith("Wi-Fi lost")||reason.startsWith("Network identity");
         if(cancelled){failures++;nextAttempt=SystemClock.elapsedRealtime()+15000;status("Retry cooldown");return;}
         if(wasBackground&&(reason.startsWith("Background host:")||reason.startsWith("WebView initialization failed"))){visibleFallback=true;nextAttempt=0;status("Captive portal — open app to connect");return;}

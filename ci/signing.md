@@ -1,6 +1,6 @@
 # Signing from Termux (Bash)
 
-Prefer the existing AutoConnect signing key (`~/tbilisi-autoconnect/.cache/local-signing.p12`) if you need to update the currently installed APK. Its original alias and passwords were `portal` and `android`. A newly generated key cannot update an app signed with a different certificate. Portal Test and Portal Capture may have separate local keys.
+Prefer the existing AutoConnect signing key (`~/tbilisi-autoconnect/.cache/local-signing.p12`) if you need to update the currently installed APK. For local builds, copy this key into wifi-autoconnector/.cache/local-signing.p12 before building. Its original alias and passwords were `portal` and `android`. A newly generated key cannot update an app signed with a different certificate. Portal Test and Portal Capture may have separate local keys.
 
 For a new key, use a protected directory:
 
@@ -10,7 +10,7 @@ mkdir -p "$HOME/.android/keys"
 chmod 700 "$HOME/.android/keys"
 umask 077
 KEY="$HOME/.android/keys/wifi-autoconnect.p12"
-keytool -genkeypair -storetype PKCS12 -keystore "$KEY" -alias wifi-autoconnect -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Wi-Fi AutoConnect'
+keytool -genkeypair -storetype PKCS12 -keystore "$KEY" -alias wifi-autoconnect -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=WI-FI AutoConnector'
 ```
 
 Do not regenerate an existing key. Back it up securely. PKCS12 generally uses the same key and store password.

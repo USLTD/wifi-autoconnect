@@ -1,4 +1,5 @@
 package ge.usltd.autoconnect;
+import ge.usltd.autoconnect.adaptor.AdaptorRegistry;
 import android.Manifest;
 import android.app.Activity;
 import android.content.*;
@@ -56,7 +57,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
         android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageDrawable(new UiIcon("wifi",BG,dp(20)));logo.setScaleType(android.widget.ImageView.ScaleType.CENTER);logo.setBackground(round(BLUE,8,0));header.addView(logo,new LinearLayout.LayoutParams(dp(36),dp(36)));
         LinearLayout heading=column();LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.leftMargin=dp(8);header.addView(heading,hp);
-        heading.addView(text("Tbilisi AutoConnect",16,INK,true));heading.addView(text("Tbilisi Loves You",11,MUTED,false));
+        heading.addView(text("WI-FI AutoConnector",16,INK,true));heading.addView(text(AdaptorRegistry.displayNames(),11,MUTED,false));
         TextView settings=iconButton("settings","",v->openSettings());settings.setContentDescription("App settings");header.addView(settings,new LinearLayout.LayoutParams(dp(36),dp(36)));shell.addView(header);space(shell,4);
         LinearLayout nav=row();String[] labels={"Home","Diagnostics","Logs"};String[] icons={"wifi","pulse","terminal"};
         for(int i=0;i<3;i++){final int index=i;Button b=action(icons[i],labels[i],v->showTab(index));b.setTextSize(12);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,dp(38),1);if(i>0)np.leftMargin=dp(4);nav.addView(b,np);tabs[i]=b;}
@@ -160,7 +161,7 @@ public final class MainActivity extends Activity {
     private boolean launch(Intent i){try{startActivity(i);return true;}catch(RuntimeException e){State.log(this,"Settings shortcut unavailable: "+i.getAction()+" "+Diagnostics.exception(e));return false;}}
     private void requestBattery(){if(Diagnostics.exempt(this)){Toast.makeText(this,"Already exempt",Toast.LENGTH_SHORT).show();return;}if(!launch(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName()))))launch(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}
     private void xiaomiAutostart(){if(launch(new Intent().setClassName("com.miui.securitycenter","com.miui.permcenter.autostart.AutoStartManagementActivity")))return;if(launch(new Intent("miui.intent.action.OP_AUTO_START").setPackage("com.miui.securitycenter")))return;openSettings();}
-    private void xiaomiBattery(){Intent i=new Intent().setClassName("com.miui.powerkeeper","com.miui.powerkeeper.ui.HiddenAppsConfigActivity").putExtra("package_name",getPackageName()).putExtra("package_label","Tbilisi AutoConnect");if(!launch(i))openSettings();}
+    private void xiaomiBattery(){Intent i=new Intent().setClassName("com.miui.powerkeeper","com.miui.powerkeeper.ui.HiddenAppsConfigActivity").putExtra("package_name",getPackageName()).putExtra("package_label","WI-FI AutoConnector");if(!launch(i))openSettings();}
     private String diagValue(Diagnostics.Row r){switch(r.key){case "Background location":return r.value.startsWith("Optional")?"Optional":r.value.startsWith("Required")?"Missing":r.value;case "Background restriction":return r.value.startsWith("Not restricted")?"Unrestricted":r.value;case "Xiaomi background autostart":return r.value.startsWith("Check")?"Manual check":"Unavailable";case "Private DNS setting":return r.value.equals("default/unknown")?"Unknown":r.value;case "WebView":return r.value.startsWith("com.google.android.webview ")?r.value.substring("com.google.android.webview ".length()):r.value;case "Wi-Fi Private DNS":return r.value.split("; DNS servers=",2)[0];default:return r.value;}}
     private String diagIcon(String key){String k=key.toLowerCase(Locale.ROOT);if(k.contains("location"))return "pin";if(k.contains("notification"))return "bell";if(k.contains("battery")||k.contains("doze"))return "battery";if(k.contains("vpn")||k.contains("permission")||k.contains("restriction"))return "shield";if(k.contains("dns")||k.contains("proxy")||k.contains("webview"))return "globe";if(k.contains("cellular"))return "signal";if(k.contains("airplane"))return "plane";if(k.contains("network")||k.contains("wi-fi")||k.contains("binding"))return "wifi";return "settings";}
     private String diagSignature="";
