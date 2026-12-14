@@ -1,6 +1,16 @@
 name: Build APKs
 on:
   workflow_call:
+    inputs:
+      release_version:
+        type: string
+        required: true
+      version_code:
+        type: string
+        required: true
+      prerelease:
+        type: string
+        required: true
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: true
@@ -10,7 +20,6 @@ on:
         required: true
       ANDROID_KEY_PASSWORD:
         required: true
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -43,6 +52,9 @@ jobs:
           for tool in aapt2 d8 zipalign apksigner; do test -x "$SDK_ROOT/build-tools/35.0.0/$tool"; done
       - name: Build and verify signed APK
         env:
+          CI_RELEASE_VERSION: ${{ inputs.release_version }}
+          CI_VERSION_CODE: ${{ inputs.version_code }}
+          CI_PRERELEASE: ${{ inputs.prerelease }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

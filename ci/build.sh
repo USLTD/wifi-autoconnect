@@ -15,8 +15,6 @@ printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE"
 unset ANDROID_KEYSTORE_BASE64
 export ANDROID_KEYSTORE APP_VERSION_CODE="$VERSION_CODE"
 export APP_VERSION_NAME="$RELEASE_VERSION"
-# Companion tools retain their own manifest versions.
-if [[ "$app" != wifi-autoconnector ]]; then unset APP_VERSION_NAME; fi
 bash "$app/build.sh"
 mkdir -p dist
 asset="$app-$RELEASE_VERSION.apk"

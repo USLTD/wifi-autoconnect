@@ -1,31 +1,51 @@
-name: Release APKs
+name: Build and release APKs
 on:
   push:
     branches: ['**']
     tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  ready:
-    runs-on: ubuntu-24.04
+  test:
     outputs:
-      source: ${{ steps.check.outputs.source }}
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - id: check
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check shell syntax
         run: |
-          if [[ -f ci/build.sh && -f ci/release.sh && -f wifi-autoconnector/build.sh && -f portal-test/build.sh && -f portal-capture/build.sh ]]; then
-            echo 'source=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'source=false' >> "$GITHUB_OUTPUT"
-          fi
+          for f in ci/*.sh */build.sh; do bash -n "$f"; done
+      - name: Test adaptor API
+        run: bash ci/test-adaptors.sh
+      - name: Test versioning
+        run: bash ci/test-version.sh
+      - id: version
+        name: Resolve release version
+        run: |
+          source ci/version.sh
+          echo "version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
   build:
-    needs: ready
-    if: needs.ready.outputs.source == 'true'
+    needs: test
     uses: ./.github/workflows/build.yml
+    with:
+      release_version: ${{ needs.test.outputs.version }}
+      version_code: ${{ needs.test.outputs.code }}
+      prerelease: ${{ needs.test.outputs.prerelease }}
     secrets: inherit
   publish:
-    needs: build
+    needs: [test, build]
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -41,4 +61,7 @@ jobs:
       - name: Publish release and changelog
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_RELEASE_VERSION: ${{ needs.test.outputs.version }}
+          CI_VERSION_CODE: ${{ needs.test.outputs.code }}
+          CI_PRERELEASE: ${{ needs.test.outputs.prerelease }}
         run: bash ci/release.sh
