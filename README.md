@@ -19,6 +19,7 @@ Written in Java, with no Gradle, root, Shizuku, accessibility service or VPN req
 - Independent HTTPS connectivity checks bound to the target Wi-Fi network.
 - Automatic retries, optional start on boot and battery optimization diagnostics.
 - Compact dark interface with connection status, diagnostics and exportable verbose logs.
+- In-app updater for GitHub releases with stable/prerelease selection and verified APK installation.
 - Extensible, versioned adaptor API with no additional APKs required.
 
 ## Supported networks
@@ -54,6 +55,12 @@ Cambium support is based on captured portal flows. The refactored adaptor is cov
 If background login is unsuccessful, open the app to use its foreground login host. For unsupported protocols, use Android's sign-in notification.
 
 > Updating an existing installation requires the same signing certificate and an equal or higher version code. The package ID remains `ge.usltd.autoconnect`, preserving compatibility with the former Tbilisi AutoConnect app.
+
+### In-app updates
+
+Open the **Updates** tab, choose whether to include prereleases and tap **Check for updates**. Available updates display the release notes and download size. Download the update, then tap **Install update** and confirm in Android's package installer. Android may ask you to allow installation from this app first.
+
+The updater uses a validated internet connection, checks the GitHub release metadata and SHA-256 checksum, and requires the APK's package name, version and signing certificate to match the expected update. It refuses older or differently signed APKs. No silent installation is performed.
 
 ## Repository layout
 
@@ -120,7 +127,7 @@ Local builds retain a per-project signing key under `.cache/local-signing.p12`. 
 
 ### Tests
 
-Run the adaptor and versioning tests without an Android SDK:
+Run the adaptor, updater policy and versioning tests without an Android SDK:
 
 ```bash
 bash ci/test-adaptors.sh
