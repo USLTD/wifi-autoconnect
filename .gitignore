@@ -1,0 +1,15 @@
+**/.cache/
+**/build/
+*.apk
+*.apk.idsig
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.log
+*.log.*
+*.jsonl
+*.jsonl.json
+.env
+.env.*
+/dist/

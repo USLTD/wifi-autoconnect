@@ -1,0 +1,44 @@
+name: Release APKs
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  ready:
+    runs-on: ubuntu-latest
+    outputs:
+      source: ${{ steps.check.outputs.source }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          if [[ -f ci/build.sh && -f ci/release.sh && -f tbilisi-autoconnect/build.sh && -f portal-test/build.sh && -f portal-capture/build.sh ]]; then
+            echo 'source=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'source=false' >> "$GITHUB_OUTPUT"
+          fi
+  build:
+    needs: ready
+    if: needs.ready.outputs.source == 'true'
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          path: dist
+          merge-multiple: true
+      - name: Publish release and changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/release.sh
