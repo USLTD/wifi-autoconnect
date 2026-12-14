@@ -7,11 +7,11 @@ permissions:
   contents: read
 jobs:
   ready:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       source: ${{ steps.check.outputs.source }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: check
         run: |
           if [[ -f ci/build.sh && -f ci/release.sh && -f tbilisi-autoconnect/build.sh && -f portal-test/build.sh && -f portal-capture/build.sh ]]; then
@@ -26,11 +26,11 @@ jobs:
     secrets: inherit
   publish:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
