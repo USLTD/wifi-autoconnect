@@ -155,7 +155,7 @@ final class Updater {
             Network network=internet();
             File directory=new File(context.getCacheDir(),"updates");
             if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Cannot create update directory");
-            File part=File.createTempFile("update-",".part",directory),result=new File(directory,"verified.apk");
+            File part=File.createTempFile("update-",".apk",directory),result=new File(directory,"verified.apk");
             try{
                 MessageDigest digest=MessageDigest.getInstance("SHA-256");
                 HttpsURLConnection c=open(network,release.url,"application/octet-stream");
